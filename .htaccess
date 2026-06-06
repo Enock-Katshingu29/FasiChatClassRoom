@@ -1,0 +1,8 @@
+Options -Indexes
+RewriteEngine On
+
+RewriteRule ^(app|config|database|tests|tools|\.git)(/|$) - [F,L]
+
+<FilesMatch "^(bootstrap\.php|router\.php|ARCHITECTURE\.md)$">
+    Require all denied
+</FilesMatch>
