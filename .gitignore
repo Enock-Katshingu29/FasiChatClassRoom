@@ -1,0 +1,19 @@
+# Configuration locale et secrets
+.env
+.env.*
+!.env.example
+
+# Fichiers générés par les utilisateurs et les tests
+/storage/uploads/*
+/storage/test-artifacts/
+/storage/*-profile*/
+/storage/*.log
+
+# Garder les dossiers nécessaires dans Git
+!/storage/uploads/.gitkeep
+
+# Fichiers système et éditeurs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

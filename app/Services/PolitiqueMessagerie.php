@@ -28,7 +28,19 @@ final class PolitiqueMessagerie
                 && $destinataire instanceof \App\Models\Etudiant
                 && $auteur->getPromotionId() !== null
                 && $auteur->getPromotionId() === $destinataire->getPromotionId(),
-            Role::ENSEIGNANT => $destinataire->getRole() === Role::ENSEIGNANT,
+            Role::ENSEIGNANT => $destinataire->getRole() === Role::ENSEIGNANT
+                || (
+                    $destinataire->getRole() === Role::ASSISTANT
+                    && $this->cours->intervenantsPartagentCours(
+                        (int) $auteur->getId(),
+                        (int) $destinataire->getId()
+                    )
+                ),
+            Role::ASSISTANT => $destinataire->getRole() === Role::ENSEIGNANT
+                && $this->cours->intervenantsPartagentCours(
+                    (int) $auteur->getId(),
+                    (int) $destinataire->getId()
+                ),
             Role::DOYEN => $destinataire->getRole() === Role::VICE_DOYEN,
             Role::VICE_DOYEN => $destinataire->getRole() === Role::DOYEN,
             default => false,

@@ -138,6 +138,8 @@ automatiquement un `Etudiant`, `Assistant`, `Doyen`, etc.
 - Exceptions PDO masquées à l'utilisateur et envoyées au journal PHP.
 - Mots de passe avec `password_hash()` et `password_verify()`.
 - Régénération de l'identifiant de session après connexion.
+- Rotation du jeton CSRF lors de la connexion.
+- Expiration après 30 minutes d'inactivité et après 12 heures au maximum.
 - Cookies `HttpOnly`, `SameSite=Lax` et `Secure` sous HTTPS.
 - Actions d'écriture et déconnexion protégées par jeton CSRF.
 - Le rôle n'est jamais accepté depuis le formulaire: il vient de MySQL.
@@ -157,6 +159,8 @@ php -r "echo password_hash('MotDePasseSolide', PASSWORD_DEFAULT), PHP_EOL;"
 | Route | Contrôleur | Rôle |
 |---|---|---|
 | `?route=login` | `AuthController::formulaire` | Public |
+| `?route=inscription` | `InscriptionController::formulaire` | Public |
+| `?route=inscription.creer` | `InscriptionController::inscrire` | Public, POST |
 | `?route=connexion` | `AuthController::connecter` | Public, POST |
 | `?route=deconnexion` | `AuthController::deconnecter` | Connecté, POST |
 | `?route=dashboard` | `DashboardController::index` | Selon session |
@@ -177,6 +181,7 @@ php -r "echo password_hash('MotDePasseSolide', PASSWORD_DEFAULT), PHP_EOL;"
 | Vue | Responsabilité |
 |---|---|
 | `app/Views/auth/login.php` | Formulaire de connexion |
+| `app/Views/auth/inscription.php` | Inscription publique des étudiants |
 | `app/Views/dashboards/etudiant.php` | Vue de `Etudiant` |
 | `app/Views/dashboards/enseignant.php` | Vue commune de `Enseignant` et `Assistant` |
 | `app/Views/dashboards/doyen.php` | Vue de `Doyen` |
@@ -185,6 +190,10 @@ php -r "echo password_hash('MotDePasseSolide', PASSWORD_DEFAULT), PHP_EOL;"
 
 Toutes les pages passent par `index.php`. Les vues PHP protégées ne sont chargées
 qu’après contrôle de la session et du rôle.
+
+La messagerie privée autorise les échanges entre enseignants. Un enseignant et
+un assistant peuvent également échanger lorsqu’ils sont affectés à au moins un
+cours commun.
 
 ## 9. Installation
 

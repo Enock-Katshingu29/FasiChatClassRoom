@@ -38,6 +38,9 @@
       </div>
       <button type="submit" class="button" style="width:100%;margin-top:20px;">Se connecter</button>
     </form>
+    <p class="auth-switch">
+      Nouvel étudiant ? <a href="index.php?route=inscription">Créer un compte</a>
+    </p>
   </main>
 </body>
 </html>

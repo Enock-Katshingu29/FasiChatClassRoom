@@ -9,6 +9,7 @@ use App\Controllers\ConvocationController;
 use App\Controllers\CoursController;
 use App\Controllers\DashboardController;
 use App\Controllers\FichierController;
+use App\Controllers\InscriptionController;
 use App\Controllers\MessageController;
 use App\Controllers\ValveController;
 use App\Core\BaseDeDonnees;
@@ -17,9 +18,11 @@ use App\Repositories\ConvocationRepository;
 use App\Repositories\CoursRepository;
 use App\Repositories\FichierRepository;
 use App\Repositories\MessageRepository;
+use App\Repositories\PromotionRepository;
 use App\Repositories\UtilisateurRepository;
 use App\Services\AuthentificationService;
 use App\Services\CompressionMediaService;
+use App\Services\InscriptionEtudiantService;
 use App\Services\StockageFichierService;
 
 $route = (string) ($_GET['route'] ?? 'login');
@@ -38,8 +41,19 @@ try {
         new CompressionMediaService()
     );
     $auth = new AuthController(new AuthentificationService($utilisateurs));
+    $promotions = new PromotionRepository($pdo);
+    $inscription = new InscriptionController(
+        new InscriptionEtudiantService($utilisateurs, $promotions),
+        $promotions
+    );
 
     switch ($route) {
+        case 'inscription':
+            $inscription->formulaire();
+            break;
+        case 'inscription.creer':
+            $inscription->inscrire();
+            break;
         case 'connexion':
             $auth->connecter();
             break;

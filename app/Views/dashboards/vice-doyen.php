@@ -25,6 +25,7 @@ $initiales = strtoupper(
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Espace Vice-Doyen - FasiChat</title>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="assets/vendor/boxicons/css/boxicons.min.css" rel="stylesheet">
   <link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
@@ -198,8 +199,32 @@ $initiales = strtoupper(
               <div class="message-list" data-message-list style="max-height:480px;">
                 <?php foreach ($messagesAutorites as $message): ?>
                   <?php $estMoi = (int) $message['auteur_id'] === (int) $utilisateurConnecte->getId(); ?>
-                  <article class="message <?= $estMoi ? 'mine' : '' ?>">
-                    <div class="message-bubble"><?= nl2br($echapper($message['contenu'])) ?></div>
+                  <article class="message <?= $estMoi ? 'mine' : '' ?> <?= ($message['fichier_categorie'] ?? '') === 'AUDIO' ? 'has-audio' : '' ?>">
+                    <?php if ((string) $message['contenu'] !== ''): ?>
+                      <div class="message-bubble"><?= nl2br($echapper($message['contenu'])) ?></div>
+                    <?php endif; ?>
+                    <?php if (!empty($message['fichier_chemin'])): ?>
+                      <?php if (($message['fichier_categorie'] ?? '') === 'AUDIO'): ?>
+                        <div class="voice-message" data-voice-player>
+                          <button type="button" class="voice-play" aria-label="Lire le message vocal">
+                            <i class="bx bx-play" aria-hidden="true"></i>
+                          </button>
+                          <div class="voice-track">
+                            <canvas class="voice-waveform" width="260" height="42" aria-hidden="true"></canvas>
+                            <div class="voice-meta">
+                              <span data-voice-time>0:00</span>
+                              <a href="<?= $echapper($message['fichier_chemin']) ?>" download
+                                 aria-label="Télécharger <?= $echapper($message['nom_original']) ?>">
+                                <i class="bx bx-download" aria-hidden="true"></i>
+                              </a>
+                            </div>
+                          </div>
+                          <audio preload="metadata" src="<?= $echapper($message['fichier_chemin']) ?>"></audio>
+                        </div>
+                      <?php else: ?>
+                        <a class="attachment" href="<?= $echapper($message['fichier_chemin']) ?>" download><?= $echapper($message['nom_original']) ?></a>
+                      <?php endif; ?>
+                    <?php endif; ?>
                     <div class="message-time"><?= $echapper(date('d/m/Y H:i', strtotime((string) $message['date_creation']))) ?></div>
                   </article>
                 <?php endforeach; ?>
@@ -207,11 +232,16 @@ $initiales = strtoupper(
                   <div class="empty-state">Aucun message confidentiel.</div>
                 <?php endif; ?>
               </div>
-              <form class="compose" action="index.php?route=message.envoyer" method="post">
+              <form class="compose" data-voice-form action="index.php?route=message.envoyer" method="post" enctype="multipart/form-data">
                 <input type="hidden" name="csrf" value="<?= $echapper($csrf) ?>">
                 <input type="hidden" name="destinataire_id" value="<?= (int) $autoriteCorrespondante->getId() ?>">
                 <textarea name="contenu" class="textarea" placeholder="Message au Doyen..." required></textarea>
-                <div class="form-actions">
+                <div class="compose-tools">
+                  <button type="button" class="button secondary voice-record"
+                          aria-label="Enregistrer un message vocal" title="Message vocal">
+                    <i class="bx bx-microphone" aria-hidden="true"></i>
+                    <span class="sr-only">Enregistrer un message vocal</span>
+                  </button>
                   <button type="submit" class="button small">Envoyer</button>
                 </div>
               </form>

@@ -28,6 +28,16 @@ final class PromotionRepository
         return (int) $this->pdo->lastInsertId();
     }
 
+    public function existe(int $id): bool
+    {
+        $requete = $this->pdo->prepare(
+            'SELECT EXISTS(SELECT 1 FROM promotions WHERE id = :id)'
+        );
+        $requete->execute(['id' => $id]);
+
+        return (bool) $requete->fetchColumn();
+    }
+
     /** @return Promotion[] */
     public function lister(): array
     {

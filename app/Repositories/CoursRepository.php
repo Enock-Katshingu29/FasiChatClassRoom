@@ -62,6 +62,26 @@ final class CoursRepository
         return (bool) $requete->fetchColumn();
     }
 
+    public function intervenantsPartagentCours(int $premierId, int $secondId): bool
+    {
+        $requete = $this->pdo->prepare(
+            'SELECT EXISTS(
+                SELECT 1
+                FROM enseignant_cours premier
+                INNER JOIN enseignant_cours second
+                        ON second.cours_id = premier.cours_id
+                WHERE premier.enseignant_id = :premier_id
+                  AND second.enseignant_id = :second_id
+             )'
+        );
+        $requete->execute([
+            'premier_id' => $premierId,
+            'second_id' => $secondId,
+        ]);
+
+        return (bool) $requete->fetchColumn();
+    }
+
     public function etudiantAppartientAuCours(int $etudiantId, int $coursId): bool
     {
         $requete = $this->pdo->prepare(

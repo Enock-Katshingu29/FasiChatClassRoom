@@ -28,6 +28,7 @@ $libelleRole = $utilisateurConnecte->getRole() === Role::ASSISTANT
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Espace <?= $echapper(strtolower($libelleRole)) ?> - FasiChat</title>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="assets/vendor/boxicons/css/boxicons.min.css" rel="stylesheet">
   <link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
@@ -54,15 +55,23 @@ $libelleRole = $utilisateurConnecte->getRole() === Role::ASSISTANT
     </nav>
 
     <?php if ($utilisateurConnecte->peut('envoyer_message_prive_enseignant')): ?>
-      <nav class="nav-group" aria-label="Conversations avec les enseignants">
+      <nav class="nav-group" aria-label="Conversations avec les intervenants">
         <div class="nav-label">Messages privés</div>
-        <?php foreach ($enseignantsDisponibles as $enseignant): ?>
-          <a class="nav-link <?= $destinataireActif?->getId() === $enseignant->getId() ? 'active' : '' ?>"
-             href="index.php?route=dashboard&amp;cours_id=<?= $coursId ?>&amp;destinataire_id=<?= (int) $enseignant->getId() ?>">
-            <span><?= $echapper($enseignant->getNomComplet()) ?></span>
-            <small>Enseignant</small>
+        <?php foreach ($intervenantsDisponibles as $intervenant): ?>
+          <?php
+            $parametreCours = $coursActif !== null
+                ? '&amp;cours_id=' . $coursId
+                : '';
+          ?>
+          <a class="nav-link <?= $destinataireActif?->getId() === $intervenant->getId() ? 'active' : '' ?>"
+             href="index.php?route=dashboard<?= $parametreCours ?>&amp;destinataire_id=<?= (int) $intervenant->getId() ?>">
+            <span><?= $echapper($intervenant->getNomComplet()) ?></span>
+            <small><?= $echapper($intervenant->getRole() === Role::ASSISTANT ? 'Assistant' : 'Enseignant') ?></small>
           </a>
         <?php endforeach; ?>
+        <?php if ($intervenantsDisponibles === []): ?>
+          <div class="sidebar-empty">Aucun intervenant disponible.</div>
+        <?php endif; ?>
       </nav>
     <?php endif; ?>
 
@@ -89,14 +98,18 @@ $libelleRole = $utilisateurConnecte->getRole() === Role::ASSISTANT
   <main class="workspace">
     <header class="topbar">
       <div>
-        <h1><?= $echapper($coursActif['intitule'] ?? 'Aucun cours affecté') ?></h1>
+        <h1><?= $echapper($coursActif['intitule'] ?? 'Sélectionnez un cours') ?></h1>
         <p>
           <?php if ($coursActif !== null): ?>
             <?= $echapper($coursActif['code']) ?> ·
             <?= $echapper($coursActif['promotion_nom']) ?> ·
             <?= $echapper($coursActif['niveau']) ?>
           <?php else: ?>
-            Contactez le Vice-Doyen pour obtenir une affectation.
+            <?php if ($listeCours === []): ?>
+              Contactez le Vice-Doyen pour obtenir une affectation.
+            <?php else: ?>
+              Cliquez sur un cours dans le menu pour afficher ses étudiants et son mur pédagogique.
+            <?php endif; ?>
           <?php endif; ?>
         </p>
       </div>
@@ -107,10 +120,13 @@ $libelleRole = $utilisateurConnecte->getRole() === Role::ASSISTANT
     </header>
 
     <div class="page-content">
-      <div class="content-layout">
-        <div class="stack">
-          <?php if ($utilisateurConnecte->peut('consulter_etudiants')): ?>
-            <section class="card">
+      <div class="content-layout intervenant-layout <?= $coursActif === null ? 'course-unselected-layout' : 'course-selected-layout' ?>">
+        <div class="stack course-content-stack">
+          <?php if (
+              $utilisateurConnecte->peut('consulter_etudiants')
+              && $coursActif !== null
+          ): ?>
+            <section class="card students-panel">
               <div class="card-header">
                 <div>
                   <h2>Étudiants du cours</h2>
@@ -120,7 +136,7 @@ $libelleRole = $utilisateurConnecte->getRole() === Role::ASSISTANT
               </div>
               <div class="card-body">
                 <?php if ($coursActif !== null && $etudiantsCours !== []): ?>
-                  <div class="student-grid">
+                  <div class="student-grid student-list-vertical">
                     <?php foreach ($etudiantsCours as $etudiant): ?>
                       <article class="student-card">
                         <div class="avatar"><?= $echapper(strtoupper(substr((string) $etudiant['prenom'], 0, 1) . substr((string) $etudiant['nom'], 0, 1))) ?></div>
@@ -138,28 +154,46 @@ $libelleRole = $utilisateurConnecte->getRole() === Role::ASSISTANT
             </section>
           <?php endif; ?>
 
-          <section class="card">
-            <div class="card-header">
-              <div>
-                <h2>Mur pédagogique</h2>
-                <p>Messages publics du cours sélectionné.</p>
+          <?php if ($coursActif !== null): ?>
+            <section class="card wall-panel">
+              <div class="card-header">
+                <div>
+                  <h2>Mur pédagogique</h2>
+                  <p>Messages publics du cours sélectionné.</p>
+                </div>
+                <span class="badge"><?= count($messagesCours) ?> message(s)</span>
               </div>
-              <span class="badge"><?= count($messagesCours) ?> message(s)</span>
-            </div>
-
-            <?php if ($coursActif !== null): ?>
               <div class="message-list" data-message-list>
                 <?php foreach ($messagesCours as $message): ?>
                   <?php $estMoi = (int) $message['auteur_id'] === (int) $utilisateurConnecte->getId(); ?>
-                  <article class="message <?= $estMoi ? 'mine' : '' ?>">
+                  <article class="message <?= $estMoi ? 'mine' : '' ?> <?= ($message['fichier_categorie'] ?? '') === 'AUDIO' ? 'has-audio' : '' ?>">
                     <div class="message-author"><?= $echapper($message['auteur_nom']) ?></div>
                     <?php if ((string) $message['contenu'] !== ''): ?>
                       <div class="message-bubble"><?= nl2br($echapper($message['contenu'])) ?></div>
                     <?php endif; ?>
                     <?php if (!empty($message['fichier_chemin'])): ?>
-                      <a class="attachment" href="<?= $echapper($message['fichier_chemin']) ?>" download>
-                        Télécharger <?= $echapper($message['nom_original']) ?>
-                      </a>
+                      <?php if (($message['fichier_categorie'] ?? '') === 'AUDIO'): ?>
+                        <div class="voice-message" data-voice-player>
+                          <button type="button" class="voice-play" aria-label="Lire le message vocal">
+                            <i class="bx bx-play" aria-hidden="true"></i>
+                          </button>
+                          <div class="voice-track">
+                            <canvas class="voice-waveform" width="260" height="42" aria-hidden="true"></canvas>
+                            <div class="voice-meta">
+                              <span data-voice-time>0:00</span>
+                              <a href="<?= $echapper($message['fichier_chemin']) ?>" download
+                                 aria-label="Télécharger <?= $echapper($message['nom_original']) ?>">
+                                <i class="bx bx-download" aria-hidden="true"></i>
+                              </a>
+                            </div>
+                          </div>
+                          <audio preload="metadata" src="<?= $echapper($message['fichier_chemin']) ?>"></audio>
+                        </div>
+                      <?php else: ?>
+                        <a class="attachment" href="<?= $echapper($message['fichier_chemin']) ?>" download>
+                          Télécharger <?= $echapper($message['nom_original']) ?>
+                        </a>
+                      <?php endif; ?>
                     <?php endif; ?>
                     <div class="message-time"><?= $echapper(date('d/m/Y H:i', strtotime((string) $message['date_creation']))) ?></div>
                   </article>
@@ -170,7 +204,7 @@ $libelleRole = $utilisateurConnecte->getRole() === Role::ASSISTANT
               </div>
 
               <?php if ($utilisateurConnecte->peut('publier_message_cours')): ?>
-                <form class="compose" action="index.php?route=message.envoyer" method="post" enctype="multipart/form-data">
+                <form class="compose" data-voice-form action="index.php?route=message.envoyer" method="post" enctype="multipart/form-data">
                   <input type="hidden" name="csrf" value="<?= $echapper($csrf) ?>">
                   <input type="hidden" name="cours_id" value="<?= $coursId ?>">
                   <div class="compose-row">
@@ -180,18 +214,25 @@ $libelleRole = $utilisateurConnecte->getRole() === Role::ASSISTANT
                   <?php if ($utilisateurConnecte->peut('deposer_fichier')): ?>
                     <div class="compose-tools">
                       <input type="file" name="fichier" accept="image/*,video/*,audio/*,.pdf,.doc,.docx">
+                      <button type="button" class="button secondary voice-record"
+                              aria-label="Enregistrer un message vocal" title="Message vocal">
+                        <i class="bx bx-microphone" aria-hidden="true"></i>
+                        <span class="sr-only">Enregistrer un message vocal</span>
+                      </button>
                     </div>
                   <?php endif; ?>
                 </form>
               <?php endif; ?>
-            <?php else: ?>
-              <div class="empty-state">Aucun mur pédagogique n’est accessible.</div>
-            <?php endif; ?>
-          </section>
+            </section>
+          <?php elseif ($listeCours !== []): ?>
+            <div class="notice course-selection-notice selection-panel">
+              Sélectionnez un cours dans le menu pour consulter ses étudiants et ouvrir son mur pédagogique.
+            </div>
+          <?php endif; ?>
         </div>
 
-        <aside class="stack">
-          <section class="card">
+        <aside class="stack side-content-stack">
+          <section class="card convocations-panel">
             <div class="card-header"><h3>Convocations reçues</h3></div>
             <div class="list">
               <?php foreach ($convocationsRecues as $convocation): ?>
@@ -208,25 +249,47 @@ $libelleRole = $utilisateurConnecte->getRole() === Role::ASSISTANT
             </div>
           </section>
 
-          <?php if ($utilisateurConnecte->peut('envoyer_message_prive_enseignant')): ?>
-            <section class="card">
+          <?php if (
+              $utilisateurConnecte->peut('envoyer_message_prive_enseignant')
+              && $coursActif === null
+          ): ?>
+            <section class="card private-panel">
               <div class="card-header">
                 <div>
                   <h3>Conversation privée</h3>
                   <p><?= $destinataireActif !== null ? $echapper($destinataireActif->getNomComplet()) : 'Aucun enseignant disponible' ?></p>
                 </div>
-                <span class="badge">Enseignants</span>
+                <span class="badge">Intervenants</span>
               </div>
               <?php if ($destinataireActif !== null): ?>
-                <div class="message-list" data-message-list style="max-height:300px;">
+                <div class="message-list private-message-list" data-message-list>
                   <?php foreach ($messagesPrives as $message): ?>
                     <?php $estMoi = (int) $message['auteur_id'] === (int) $utilisateurConnecte->getId(); ?>
-                    <article class="message <?= $estMoi ? 'mine' : '' ?>">
+                    <article class="message <?= $estMoi ? 'mine' : '' ?> <?= ($message['fichier_categorie'] ?? '') === 'AUDIO' ? 'has-audio' : '' ?>">
                       <?php if ((string) $message['contenu'] !== ''): ?>
                         <div class="message-bubble"><?= nl2br($echapper($message['contenu'])) ?></div>
                       <?php endif; ?>
                       <?php if (!empty($message['fichier_chemin'])): ?>
-                        <a class="attachment" href="<?= $echapper($message['fichier_chemin']) ?>" download><?= $echapper($message['nom_original']) ?></a>
+                        <?php if (($message['fichier_categorie'] ?? '') === 'AUDIO'): ?>
+                          <div class="voice-message" data-voice-player>
+                            <button type="button" class="voice-play" aria-label="Lire le message vocal">
+                              <i class="bx bx-play" aria-hidden="true"></i>
+                            </button>
+                            <div class="voice-track">
+                              <canvas class="voice-waveform" width="260" height="42" aria-hidden="true"></canvas>
+                              <div class="voice-meta">
+                                <span data-voice-time>0:00</span>
+                                <a href="<?= $echapper($message['fichier_chemin']) ?>" download
+                                   aria-label="Télécharger <?= $echapper($message['nom_original']) ?>">
+                                  <i class="bx bx-download" aria-hidden="true"></i>
+                                </a>
+                              </div>
+                            </div>
+                            <audio preload="metadata" src="<?= $echapper($message['fichier_chemin']) ?>"></audio>
+                          </div>
+                        <?php else: ?>
+                          <a class="attachment" href="<?= $echapper($message['fichier_chemin']) ?>" download><?= $echapper($message['nom_original']) ?></a>
+                        <?php endif; ?>
                       <?php endif; ?>
                       <div class="message-time"><?= $echapper(date('d/m H:i', strtotime((string) $message['date_creation']))) ?></div>
                     </article>
@@ -235,23 +298,24 @@ $libelleRole = $utilisateurConnecte->getRole() === Role::ASSISTANT
                     <div class="empty-state">Aucun message privé.</div>
                   <?php endif; ?>
                 </div>
-                <form class="compose" action="index.php?route=message.envoyer" method="post" enctype="multipart/form-data">
+                <form class="compose" data-voice-form action="index.php?route=message.envoyer" method="post" enctype="multipart/form-data">
                   <input type="hidden" name="csrf" value="<?= $echapper($csrf) ?>">
                   <input type="hidden" name="destinataire_id" value="<?= (int) $destinataireActif->getId() ?>">
                   <textarea name="contenu" class="textarea" placeholder="Message privé..."></textarea>
                   <div class="compose-tools">
                     <input type="file" name="fichier" accept="image/*,video/*,audio/*,.pdf,.doc,.docx">
+                    <button type="button" class="button secondary voice-record"
+                            aria-label="Enregistrer un message vocal" title="Message vocal">
+                      <i class="bx bx-microphone" aria-hidden="true"></i>
+                      <span class="sr-only">Enregistrer un message vocal</span>
+                    </button>
                     <button type="submit" class="button small">Envoyer</button>
                   </div>
                 </form>
               <?php else: ?>
-                <div class="empty-state">Aucun autre enseignant disponible.</div>
+                <div class="empty-state">Aucun intervenant disponible.</div>
               <?php endif; ?>
             </section>
-          <?php endif; ?>
-
-          <?php if ($utilisateurConnecte->getRole() === Role::ASSISTANT): ?>
-            <div class="notice">Le rôle Assistant peut consulter les étudiants et publier dans ses cours, mais ne dispose pas de messagerie privée entre enseignants.</div>
           <?php endif; ?>
         </aside>
       </div>

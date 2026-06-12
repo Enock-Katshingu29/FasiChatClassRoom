@@ -54,6 +54,7 @@ abstract class AutoriteAcademique extends Utilisateur implements ConvoqueReunion
             'consulter_statistiques',
             'gerer_promotions',
             'messagerie_confidentielle_autorite',
+            'envoyer_message_vocal',
         ]);
     }
 }

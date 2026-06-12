@@ -43,6 +43,7 @@ class Enseignant extends Utilisateur
             'publier_message_cours',
             'deposer_fichier',
             'envoyer_message_prive_enseignant',
+            'envoyer_message_vocal',
         ]);
     }
 }

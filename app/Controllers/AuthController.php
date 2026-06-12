@@ -70,12 +70,22 @@ final class AuthController extends Controller
     {
         $this->exigerPost();
 
+        if (!Session::estConnecte()) {
+            http_response_code(401);
+            exit('Authentification requise.');
+        }
+
         if (!Session::verifierCsrf($_POST['csrf'] ?? null)) {
             http_response_code(419);
             exit('Jeton CSRF invalide.');
         }
 
-        $this->authentification?->deconnecter();
+        if ($this->authentification !== null) {
+            $this->authentification->deconnecter();
+        } else {
+            Session::deconnecter();
+        }
+
         $this->rediriger('index.php?route=login');
     }
 }

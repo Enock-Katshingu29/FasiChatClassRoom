@@ -57,16 +57,13 @@ final class DashboardController extends Controller
 
         if (in_array($role, [Role::ENSEIGNANT, Role::ASSISTANT], true)) {
             $listeCours = $this->cours->listerPourIntervenant(Session::idUtilisateur());
-            $coursActif = $this->selectionnerCours($listeCours);
+            $coursActif = $this->selectionnerCours($listeCours, false);
             $coursId = $coursActif !== null ? (int) $coursActif['id'] : 0;
-            $enseignantsDisponibles = $role === Role::ENSEIGNANT
-                ? array_values(array_filter(
-                    $this->utilisateurs->listerParRole(Role::ENSEIGNANT),
-                    static fn ($enseignant): bool =>
-                        $enseignant->getId() !== Session::idUtilisateur()
-                ))
-                : [];
-            $enseignantActif = $this->selectionnerDestinataire($enseignantsDisponibles);
+            $intervenantsDisponibles = $this->utilisateurs->listerIntervenantsPourMessagerie(
+                Session::idUtilisateur(),
+                $role
+            );
+            $intervenantActif = $this->selectionnerDestinataire($intervenantsDisponibles);
             $donnees += [
                 'listeCours' => $listeCours,
                 'coursActif' => $coursActif,
@@ -75,12 +72,12 @@ final class DashboardController extends Controller
                 'convocationsRecues' => $this->convocations->listerPourUtilisateur(
                     Session::idUtilisateur()
                 ),
-                'enseignantsDisponibles' => $enseignantsDisponibles,
-                'destinataireActif' => $enseignantActif,
-                'messagesPrives' => $enseignantActif !== null
+                'intervenantsDisponibles' => $intervenantsDisponibles,
+                'destinataireActif' => $intervenantActif,
+                'messagesPrives' => $intervenantActif !== null
                     ? $this->messages->conversationPrivee(
                         Session::idUtilisateur(),
-                        (int) $enseignantActif->getId()
+                        (int) $intervenantActif->getId()
                     )
                     : [],
             ];
@@ -135,7 +132,7 @@ final class DashboardController extends Controller
         require ROOT_PATH . '/app/Views/' . $fichier;
     }
 
-    private function selectionnerCours(array $cours): ?array
+    private function selectionnerCours(array $cours, bool $selectionnerPremier = true): ?array
     {
         if ($cours === []) {
             return null;
@@ -144,7 +141,7 @@ final class DashboardController extends Controller
         $coursDemande = filter_input(INPUT_GET, 'cours_id', FILTER_VALIDATE_INT);
 
         if ($coursDemande === false || $coursDemande === null) {
-            return $cours[0];
+            return $selectionnerPremier ? $cours[0] : null;
         }
 
         foreach ($cours as $element) {
@@ -153,7 +150,7 @@ final class DashboardController extends Controller
             }
         }
 
-        return $cours[0];
+        return $selectionnerPremier ? $cours[0] : null;
     }
 
     private function selectionnerDestinataire(array $destinataires): ?object

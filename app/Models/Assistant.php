@@ -15,9 +15,6 @@ final class Assistant extends Enseignant
 
     public function permissions(): array
     {
-        return array_values(array_diff(
-            parent::permissions(),
-            ['envoyer_message_prive_enseignant']
-        ));
+        return parent::permissions();
     }
 }

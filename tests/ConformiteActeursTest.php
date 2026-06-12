@@ -69,10 +69,19 @@ confirmer($apparitaire instanceof Apparitaire, 'Le compte apparitaire doit produ
 
 confirmer($assistant->peut('consulter_etudiants'), 'L’Assistant doit voir les étudiants.');
 confirmer($assistant->peut('publier_message_cours'), 'L’Assistant doit publier sur le mur.');
-confirmer(!$assistant->peut('envoyer_message_prive_enseignant'), 'Le privé Assistant n’est pas prévu.');
+confirmer($assistant->peut('envoyer_message_vocal'), 'L’Assistant doit envoyer des messages vocaux.');
+confirmer(
+    $assistant->peut('envoyer_message_prive_enseignant'),
+    'L’Assistant doit pouvoir répondre aux enseignants de ses cours.'
+);
 
 confirmer($doyen instanceof ConvoqueReunionInterface, 'Le Doyen doit pouvoir convoquer.');
 confirmer($viceDoyen instanceof ConvoqueReunionInterface, 'Le Vice-Doyen doit pouvoir convoquer.');
+confirmer($doyen->peut('envoyer_message_vocal'), 'Le Doyen doit envoyer des messages vocaux.');
+confirmer(
+    $viceDoyen->peut('envoyer_message_vocal'),
+    'Le Vice-Doyen doit envoyer des messages vocaux.'
+);
 confirmer(
     $doyen->rolesConvoquables() === [Role::ENSEIGNANT, Role::ASSISTANT],
     'Une convocation doit cibler Enseignants et Assistants.'
@@ -100,9 +109,19 @@ $autreEnseignant = new Enseignant(
     'autre.enseignant@example.test',
     $hash
 );
+$assistantSansCoursCommun = new Assistant(
+    1003,
+    'ASS-AUTRE',
+    'ASSISTANT',
+    'Autre',
+    'autre.assistant@example.test',
+    $hash
+);
 
 $politique->autoriserMessagePrive($etudiant, $autreEtudiant);
 $politique->autoriserMessagePrive($enseignant, $autreEnseignant);
+$politique->autoriserMessagePrive($enseignant, $assistant);
+$politique->autoriserMessagePrive($assistant, $enseignant);
 $politique->autoriserMessagePrive($doyen, $viceDoyen);
 $politique->autoriserMessagePrive($viceDoyen, $doyen);
 
@@ -111,8 +130,8 @@ doitEtreRefuse(
     'Un étudiant ne doit pas écrire en privé à un enseignant.'
 );
 doitEtreRefuse(
-    fn () => $politique->autoriserMessagePrive($assistant, $enseignant),
-    'Le privé Assistant-Enseignant ne fait pas partie des droits décrits.'
+    fn () => $politique->autoriserMessagePrive($enseignant, $assistantSansCoursCommun),
+    'Un enseignant ne doit écrire qu’aux assistants de ses cours.'
 );
 doitEtreRefuse(
     fn () => $politique->autoriserMessagePrive($apparitaire, $etudiant),
@@ -156,6 +175,28 @@ confirmer(
 confirmer(
     $viceDoyen->peut('affecter_enseignant_cours'),
     'Le Vice-Doyen doit porter le droit d’affectation.'
+);
+confirmer(
+    count(array_filter(
+        $utilisateurs->listerIntervenantsPourMessagerie(
+            (int) $enseignant->getId(),
+            Role::ENSEIGNANT
+        ),
+        static fn ($intervenant): bool =>
+            $intervenant->getId() === $assistant->getId()
+    )) === 1,
+    'L’enseignant doit voir les assistants affectés à ses cours.'
+);
+confirmer(
+    count(array_filter(
+        $utilisateurs->listerIntervenantsPourMessagerie(
+            (int) $assistant->getId(),
+            Role::ASSISTANT
+        ),
+        static fn ($intervenant): bool =>
+            $intervenant->getId() === $enseignant->getId()
+    )) === 1,
+    'L’Assistant doit voir les enseignants de ses cours.'
 );
 
 $audio = Fichier::creer(
